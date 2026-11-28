@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import User
-from apps.complaints.models import Complaint, Evidence, Resolution
+from apps.complaints.models import Complaint, Evidence, Resolution, StatusEvent
 from apps.geography.models import Category, Department, Ward
 from apps.notifications.models import Notification
 from apps.notifications.services import notify_overdue_supervisors, notify_transition
@@ -158,6 +158,13 @@ def test_status_transition_creates_expected_notification(
         complaint.assignee = setup.worker
     complaint.save(update_fields=["status", "department", "assignee"])
     if before == "in_progress":
+        StatusEvent.objects.create(
+            complaint=complaint,
+            from_status=Complaint.Status.ASSIGNED,
+            to_status=Complaint.Status.IN_PROGRESS,
+            actor=setup.worker,
+            role=setup.worker.role,
+        )
         Evidence.objects.create(
             complaint=complaint, kind=Evidence.Kind.FIELD_AFTER, original_path="before/original.jpg",
             display_path="before/display.jpg", sha256="a" * 64, uploaded_by=setup.worker,

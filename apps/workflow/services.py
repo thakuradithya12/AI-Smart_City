@@ -312,7 +312,15 @@ def transition(complaint, to_status, actor=None, reason=None, **data):
         if not data.get("department") and not getattr(locked, "department_id", None):
             raise ValidationError("A department is required.")
     if (locked.status, to_status) == ("in_progress", "resolved_pending_verification"):
-        if not locked.evidence.filter(kind="field_after").exists() or not data.get("note", "").strip():
+        work_started_at = StatusEvent.objects.filter(
+            complaint=locked,
+            to_status=Complaint.Status.IN_PROGRESS,
+        ).order_by("-created_at", "-pk").values_list("created_at", flat=True).first()
+        if (
+            not work_started_at
+            or not locked.evidence.filter(kind="field_after", uploaded_at__gte=work_started_at).exists()
+            or not data.get("note", "").strip()
+        ):
             raise ValidationError("After evidence and a note are required.")
     if (locked.status, to_status) == ("resolved_pending_verification", "verified_closed"):
         if not data.get("method"):
@@ -339,7 +347,8 @@ def transition(complaint, to_status, actor=None, reason=None, **data):
     previous = locked.status
     previous_department_id = locked.department_id
     transition_time = timezone.now()
-    if previous != Complaint.Status.INFO_REQUESTED:
+    resetting_reopened_sla = previous == Complaint.Status.REOPENED and to_status == Complaint.Status.ASSIGNED
+    if previous != Complaint.Status.INFO_REQUESTED and not resetting_reopened_sla:
         # Flag an elapsed active clock before any transition can hide it in a paused or terminal state.
         flag_sla_breach(locked, now=transition_time)
     if to_status == Complaint.Status.INFO_REQUESTED:
@@ -351,6 +360,11 @@ def transition(complaint, to_status, actor=None, reason=None, **data):
     resolution_before = None
     resolution_after = None
     locked.status = to_status
+    if resetting_reopened_sla:
+        previous_due_at = locked.due_at
+        previous_sla_breached_at = locked.sla_breached_at
+        locked.due_at = transition_time + timedelta(hours=locked.category.default_due_hours)
+        locked.sla_breached_at = None
     # A transfer back to triage clears the prior department so its officials lose visibility.
     if (previous, to_status) == ("routed", "in_triage"):
         locked.department = None
@@ -423,6 +437,14 @@ def transition(complaint, to_status, actor=None, reason=None, **data):
     if resolution_after:
         after["resolution"] = resolution_after
     before = {"status": previous, "department_id": previous_department_id}
+    if resetting_reopened_sla:
+        before["due_at"] = previous_due_at.isoformat() if previous_due_at else None
+        before["sla_breached_at"] = previous_sla_breached_at.isoformat() if previous_sla_breached_at else None
+        after["sla_reset"] = {
+            "due_at": locked.due_at.isoformat(),
+            "sla_breached_at": None,
+            "policy": "category_default_due_hours",
+        }
     if resolution_before:
         before["resolution"] = resolution_before
     action = "admin_override" if role == "admin" else "status_transition"

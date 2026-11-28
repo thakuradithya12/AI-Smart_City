@@ -87,7 +87,6 @@ def test_check_sla_does_not_flag_paused_or_terminal_complaints(sla_setup):
     call_command("check_sla")
     setup.complaint.refresh_from_db()
     assert setup.complaint.sla_breached_at is None
-
     setup.complaint.due_at = timezone.now() + timedelta(days=1)
     setup.complaint.save(update_fields=["due_at"])
     transition(setup.complaint, Complaint.Status.IN_TRIAGE, actor=setup.citizen, reply="Added details.")
@@ -97,3 +96,30 @@ def test_check_sla_does_not_flag_paused_or_terminal_complaints(sla_setup):
     call_command("check_sla")
     setup.complaint.refresh_from_db()
     assert setup.complaint.sla_breached_at is None
+
+
+@pytest.mark.django_db
+def test_reopened_reassignment_resets_due_clock_and_audits_previous_values(sla_setup):
+    setup = sla_setup
+    previous_due = timezone.now() - timedelta(days=3)
+    previous_breach = timezone.now() - timedelta(days=2)
+    setup.complaint.status = Complaint.Status.REOPENED
+    setup.complaint.due_at = previous_due
+    setup.complaint.sla_breached_at = previous_breach
+    setup.complaint.save(update_fields=["status", "due_at", "sla_breached_at"])
+
+    transition(
+        setup.complaint,
+        Complaint.Status.ASSIGNED,
+        actor=setup.supervisor,
+        assignee=setup.worker,
+    )
+
+    setup.complaint.refresh_from_db()
+    assert setup.complaint.due_at > timezone.now() + timedelta(hours=23)
+    assert setup.complaint.sla_breached_at is None
+    event = AuditEvent.objects.get(action="status_transition", object_id=str(setup.complaint.pk))
+    assert event.before["due_at"] == previous_due.isoformat()
+    assert event.before["sla_breached_at"] == previous_breach.isoformat()
+    assert event.after["sla_reset"]["policy"] == "category_default_due_hours"
+    assert event.after["sla_reset"]["sla_breached_at"] is None

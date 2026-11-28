@@ -143,12 +143,28 @@ def complaint_detail(request, pk):
     complaint = get_object_or_404(complaints, pk=pk)
     can_review_duplicates = request.user.role == User.Role.TRIAGE_REVIEWER and complaint.status == Complaint.Status.IN_TRIAGE
     status_labels = dict(Complaint.Status.choices)
+    is_citizen = request.user.role == User.Role.CITIZEN
+    citizen_visible_reasons = {
+        Complaint.Status.REJECTED,
+        Complaint.Status.REOPENED,
+        Complaint.Status.INFO_REQUESTED,
+    }
     timeline = [
-        {"kind": "status", "created_at": event.created_at, "label": status_labels.get(event.to_status, event.to_status), "reason": event.reason}
+        {
+            "kind": "status",
+            "created_at": event.created_at,
+            "label": status_labels.get(event.to_status, event.to_status),
+            "reason": event.reason if not is_citizen or event.to_status in citizen_visible_reasons else "",
+        }
         for event in complaint.status_events.all()
     ]
     timeline.extend(
-        {"kind": "message", "created_at": message.created_at, "label": message.author.name, "body": message.body}
+        {
+            "kind": "message",
+            "created_at": message.created_at,
+            "label": "City team" if is_citizen and message.author.role != User.Role.CITIZEN else message.author.name,
+            "body": message.body,
+        }
         for message in complaint.messages.all()
     )
     timeline.extend(
@@ -181,6 +197,7 @@ def complaint_detail(request, pk):
         "can_review_duplicates": can_review_duplicates,
         "duplicate_candidates": potential_duplicates(complaint) if can_review_duplicates else (),
         "timeline": timeline,
+        "is_citizen": is_citizen,
         "can_cancel": can_transition(request.user, complaint, Complaint.Status.CANCELLED),
         "can_reply": can_transition(request.user, complaint, Complaint.Status.IN_TRIAGE) and complaint.status == Complaint.Status.INFO_REQUESTED,
         "can_verify": can_transition(request.user, complaint, Complaint.Status.VERIFIED_CLOSED),

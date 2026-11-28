@@ -197,6 +197,53 @@ def test_complaint_detail_query_count_is_bounded_for_message_history(client, con
 
 
 @pytest.mark.django_db
+def test_citizen_timeline_redacts_staff_names_and_internal_reasons(client, console_setup):
+    setup = console_setup
+    complaint = make_complaint(setup, public_id="CON-CITIZEN-PRIVACY")
+    StatusEvent.objects.create(
+        complaint=complaint,
+        to_status=Complaint.Status.IN_TRIAGE,
+        actor=setup["reviewer"],
+        role=setup["reviewer"].role,
+        reason="Internal transfer: not our department.",
+    )
+    StatusEvent.objects.create(
+        complaint=complaint,
+        to_status=Complaint.Status.REOPENED,
+        actor=setup["supervisor"],
+        role=setup["supervisor"].role,
+        reason="The repair did not last.",
+    )
+    ComplaintMessage.objects.create(
+        complaint=complaint,
+        author=setup["reviewer"],
+        body="We are reviewing your report.",
+    )
+    Resolution.objects.create(
+        complaint=complaint,
+        claimed_by=setup["field_worker"],
+        claim_note="Repaired the damaged road surface.",
+        verified_by=setup["supervisor"],
+        verified_at=timezone.now(),
+        method="site_review",
+        outcome="verified",
+    )
+    client.force_login(setup["citizen"])
+
+    response = client.get(reverse("complaint_detail", args=[complaint.pk]))
+
+    assert response.status_code == 200
+    assert b"Message from City team" in response.content
+    assert b"Work claimed</strong> by City team" in response.content
+    assert b"Verification:</strong> Verified by City team" in response.content
+    assert b"The repair did not last." in response.content
+    assert b"Internal transfer: not our department." not in response.content
+    assert setup["reviewer"].name.encode() not in response.content
+    assert setup["supervisor"].name.encode() not in response.content
+    assert setup["field_worker"].name.encode() not in response.content
+
+
+@pytest.mark.django_db
 def test_duplicate_candidates_use_category_open_status_distance_and_seven_day_window(client, console_setup):
     setup = console_setup
     complaint = make_complaint(setup, public_id="CON-DUPLICATE-SOURCE")

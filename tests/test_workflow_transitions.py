@@ -79,6 +79,13 @@ def test_every_status_pair_and_role_matches_transition_table(workflow_setup):
                 consent_at="2026-01-01T00:00:00Z",
             )
             if from_status == Complaint.Status.IN_PROGRESS:
+                StatusEvent.objects.create(
+                    complaint=complaint,
+                    from_status=Complaint.Status.ASSIGNED,
+                    to_status=Complaint.Status.IN_PROGRESS,
+                    actor=setup["users"][User.Role.FIELD_WORKER],
+                    role=User.Role.FIELD_WORKER,
+                )
                 Evidence.objects.create(
                     complaint=complaint,
                     kind=Evidence.Kind.FIELD_AFTER,

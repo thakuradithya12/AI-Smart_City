@@ -1,11 +1,13 @@
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 from django.contrib.gis.geos import Point
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 
 from apps.accounts.models import User
-from apps.complaints.models import Complaint, Evidence, Resolution
+from apps.complaints.models import Complaint, Evidence, Resolution, StatusEvent
 from apps.geography.models import Category, Department
 from apps.workflow.services import TRANSITIONS, transition
 from scripts.generate_workflow_doc import OUTPUT, render
@@ -66,6 +68,13 @@ def pending_resolution(db):
         location=Point(78.48, 17.38, srid=4326),
         consent_at="2026-01-01T00:00:00Z",
     )
+    StatusEvent.objects.create(
+        complaint=complaint,
+        from_status=Complaint.Status.ASSIGNED,
+        to_status=Complaint.Status.IN_PROGRESS,
+        actor=worker,
+        role=worker.role,
+    )
     Evidence.objects.create(
         complaint=complaint,
         kind=Evidence.Kind.FIELD_AFTER,
@@ -106,6 +115,43 @@ def test_resolution_claim_and_verification_are_separate(pending_resolution):
     assert resolution.verified_by == supervisor
     assert resolution.verified_at is not None
     assert resolution.outcome == "verified"
+
+
+@pytest.mark.django_db
+def test_resolution_requires_after_photo_from_current_work_round(pending_resolution):
+    complaint, worker, _supervisor = pending_resolution
+    new_round = StatusEvent.objects.create(
+        complaint=complaint,
+        from_status=Complaint.Status.ASSIGNED,
+        to_status=Complaint.Status.IN_PROGRESS,
+        actor=worker,
+        role=worker.role,
+        created_at=timezone.now() + timedelta(seconds=1),
+    )
+
+    with pytest.raises(ValidationError, match="After evidence and a note are required"):
+        transition(
+            complaint,
+            Complaint.Status.RESOLVED_PENDING_VERIFICATION,
+            actor=worker,
+            note="Repair was completed again.",
+        )
+
+    Evidence.objects.create(
+        complaint=complaint,
+        kind=Evidence.Kind.FIELD_AFTER,
+        original_path="private/new-original.jpg",
+        display_path="private/new-display.jpg",
+        sha256="1" * 64,
+        uploaded_by=worker,
+        uploaded_at=new_round.created_at + timedelta(seconds=1),
+    )
+    transition(
+        complaint,
+        Complaint.Status.RESOLVED_PENDING_VERIFICATION,
+        actor=worker,
+        note="Repair was completed again.",
+    )
 
 
 @pytest.mark.django_db
