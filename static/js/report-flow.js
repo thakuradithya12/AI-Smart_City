@@ -123,6 +123,12 @@
     submitStatus.textContent = "Sending your report…";
   });
 
+  window.addEventListener("pageshow", () => {
+    submitting = false;
+    submit.disabled = false;
+    submitStatus.textContent = "";
+  });
+
   showStep(current, false);
   const summary = document.getElementById("report-error-summary");
   if (summary) {

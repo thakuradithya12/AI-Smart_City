@@ -3,12 +3,12 @@
 {% block content %}
 <header class="page-heading">
   <div><p class="eyebrow">{{ request.user.get_role_display }} workspace</p><h1>{{ dashboard_title }}</h1><p>{{ dashboard_intro }}</p></div>
-  {% if request.user.role == "citizen" %}<a class="button" href="{% url 'report' %}">＋ Report an issue</a>{% elif queue_url_name %}<a class="button" href="{% url queue_url_name %}">Open your work queue</a>{% endif %}
+  {% if request.user.role == "citizen" %}<a class="button" href="{% url 'report' %}">＋ Report an issue</a>{% elif queue_url_name %}<a class="button" href="{% url queue_url_name %}">{% if request.user.role == "supervisor" %}Active field work{% else %}Open your work queue{% endif %}</a>{% endif %}
 </header>
 <section class="stat-grid" aria-label="Complaint overview">
   {% for metric in dashboard_metrics %}<article class="stat-card"><span class="stat-label">{{ metric.label }}</span><strong class="stat-value">{{ metric.value }}</strong><div class="stat-foot">{{ metric.help }}</div></article>{% endfor %}
 </section>
-{% if dashboard_actions %}<nav class="panel dashboard-actions" aria-label="Workspace shortcuts"><h2>Quick links</h2><div class="card-actions">{% for label, route_name in dashboard_actions %}<a class="button button-secondary" href="{% url route_name %}">{{ label }}</a>{% endfor %}{% if admin_configuration_url %}<a class="button button-secondary" href="{{ admin_configuration_url }}">Configuration</a>{% endif %}</div></nav>{% endif %}
+{% if dashboard_actions %}<nav class="panel dashboard-actions" aria-label="Workspace shortcuts"><h2>Quick links</h2><div class="card-actions">{% for label, route_name in dashboard_actions %}<a class="button button-secondary" href="{% url route_name %}">{{ label }}</a>{% endfor %}{% if request.user.role == "supervisor" %}<a class="button button-secondary" href="{% url 'department_inbox' %}?status=assigned">Active field work</a>{% endif %}{% if admin_configuration_url %}<a class="button button-secondary" href="{{ admin_configuration_url }}">Configuration</a>{% endif %}</div></nav>{% endif %}
 <section class="panel" aria-labelledby="recent-title">
   <div class="card-head"><div><p class="eyebrow">Latest activity</p><h2 id="recent-title">Recent complaints</h2></div>
     {% if request.user.role == "citizen" %}<a class="button button-secondary" href="{% url 'my_complaints' %}">View all</a>{% elif queue_url_name %}<a class="button button-secondary" href="{% url queue_url_name %}">Open queue</a>{% endif %}

@@ -1,7 +1,10 @@
 #!/bin/sh
 set -eu
 
+export DJANGO_SETTINGS_MODULE="${DJANGO_SETTINGS_MODULE:-config.settings.prod}"
+
 python manage.py migrate --noinput
+python manage.py createcachetable
 python manage.py seed_categories
 python manage.py collectstatic --noinput
 

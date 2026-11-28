@@ -183,7 +183,7 @@ def department_inbox(request):
     if not _department_user(request.user):
         raise Http404
     complaints = Complaint.objects.visible_to(request.user).filter(
-        status__in=[Complaint.Status.ROUTED, Complaint.Status.ACKNOWLEDGED, Complaint.Status.RESOLVED_PENDING_VERIFICATION, Complaint.Status.REOPENED]
+        status__in=[Complaint.Status.ROUTED, Complaint.Status.ACKNOWLEDGED, Complaint.Status.ASSIGNED, Complaint.Status.IN_PROGRESS, Complaint.Status.RESOLVED_PENDING_VERIFICATION, Complaint.Status.REOPENED]
     ).select_related("citizen", "category", "ward", "department", "assignee").order_by("due_at", "created_at", "pk")
     context = filter_and_paginate_complaints(complaints, request)
     # Build the shared worker choices once rather than issuing a department query for every complaint row.

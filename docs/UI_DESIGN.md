@@ -1,6 +1,6 @@
 # UI design integration
 
-The supplied `stitch_civic_operations_platform` archive is extracted in [`ui_reference/`](ui_reference/). Its design-system file defines the CivicOps navy/blue palette, light operational surfaces, compact semantic status labels, responsive layouts, and restrained borders. The original HTML screens are retained as visual references.
+The supplied `stitch_civic_operations_platform` archive is extracted in [`ui_reference/`](ui_reference/). Its design-system file defines the CivicOps navy/blue palette, light operational surfaces, compact semantic status labels, responsive layouts, and restrained borders. The live site adapts that reference with a navy/teal palette; the original HTML screens remain visual references only.
 
 ## Integrated live routes
 

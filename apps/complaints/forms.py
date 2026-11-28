@@ -107,7 +107,6 @@ class ReportForm(forms.Form):
         max_files=3,
         widget=MultipleFileInput(attrs={
             "accept": "image/jpeg,image/png,image/webp",
-            "capture": "environment",
         }),
     )
     latitude = forms.DecimalField(min_value=-90, max_value=90, max_digits=10, decimal_places=7)

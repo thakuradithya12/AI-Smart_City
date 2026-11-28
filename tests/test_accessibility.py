@@ -38,6 +38,12 @@ def _contrast_ratio(first, second):
     return (lighter + 0.05) / (darker + 0.05)
 
 
+def _css_token(stylesheet, token):
+    match = re.search(rf"{re.escape(token)}:\s*(#[0-9a-fA-F]{{6}})", stylesheet)
+    assert match is not None, f"Missing color token {token}"
+    return match.group(1)
+
+
 @pytest.fixture
 def report_accessibility_case(db):
     citizen = User.objects.create_user(
@@ -142,6 +148,36 @@ def test_keyboard_focus_indicator_meets_three_to_one_contrast():
     assert "summary:focus-visible" in css
     for background in ("#ffffff", "#f5f7fa"):
         assert _contrast_ratio(focus_color, background) >= 3
+
+
+def test_theme_text_links_and_primary_button_meet_wcag_aa_contrast():
+    stylesheet = (Path(__file__).resolve().parents[1] / "static" / "css" / "site.css").read_text(encoding="utf-8")
+    ink = _css_token(stylesheet, "--color-ink")
+    muted = _css_token(stylesheet, "--color-muted")
+    canvas = _css_token(stylesheet, "--color-canvas")
+    accent = _css_token(stylesheet, "--color-terracotta")
+    success = _css_token(stylesheet, "--color-success")
+    success_soft = _css_token(stylesheet, "--color-success-soft")
+    warning = _css_token(stylesheet, "--color-warning")
+    warning_soft = _css_token(stylesheet, "--color-warning-soft")
+    error = _css_token(stylesheet, "--color-error")
+    error_soft = _css_token(stylesheet, "--color-error-soft")
+
+    assert _contrast_ratio(ink, canvas) >= 4.5
+    assert _contrast_ratio(muted, "#ffffff") >= 4.5
+    assert _contrast_ratio(accent, "#ffffff") >= 4.5
+    assert _contrast_ratio(success, success_soft) >= 4.5
+    assert _contrast_ratio(warning, warning_soft) >= 4.5
+    assert _contrast_ratio(error, error_soft) >= 4.5
+
+
+def test_theme_color_matches_the_page_canvas():
+    project_root = Path(__file__).resolve().parents[1]
+    stylesheet = (project_root / "static" / "css" / "site.css").read_text(encoding="utf-8")
+    base_template = (project_root / "templates" / "base.html").read_text(encoding="utf-8")
+    canvas = _css_token(stylesheet, "--color-canvas")
+
+    assert f'<meta name="theme-color" content="{canvas}">' in base_template
 
 
 def test_compact_header_layout_starts_before_navigation_runs_out_of_room():

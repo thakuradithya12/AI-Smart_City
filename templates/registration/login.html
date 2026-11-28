@@ -12,6 +12,7 @@
       <label for="id_password">Password</label><input id="id_password" name="password" type="password" autocomplete="current-password" required>
       <input type="hidden" name="next" value="{{ next }}"><button type="submit">Sign in</button>
     </form>
+    <p class="subtle">Forgot your password? Contact the ward office; an administrator can reset it for you.</p>
     <p class="subtle">New to the portal? <a href="{% url 'register' %}">Create a citizen account</a></p>
   </div>
 </section>
