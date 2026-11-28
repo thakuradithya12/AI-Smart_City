@@ -92,7 +92,13 @@ def test_all_complaint_lists_are_paginated_with_stable_pages(client, console_set
     )
     for actor, view_name, prefix in cases:
         client.force_login(actor)
-        filters = {"status": Complaint.Status.IN_TRIAGE} if view_name == "triage_queue" else {}
+        filters = (
+            {"status": Complaint.Status.IN_TRIAGE}
+            if view_name == "triage_queue"
+            else {"status": Complaint.Status.ACKNOWLEDGED}
+            if view_name == "department_inbox"
+            else {}
+        )
         first_page = client.get(reverse(view_name), filters)
         second_page = client.get(reverse(view_name), {**filters, "page": 2})
         assert first_page.status_code == second_page.status_code == 200
@@ -102,6 +108,12 @@ def test_all_complaint_lists_are_paginated_with_stable_pages(client, console_set
         second_ids = {item.public_id for item in second_page.context["complaints"]}
         assert not first_ids.intersection(second_ids)
         assert all(public_id.startswith(prefix) for public_id in first_ids | second_ids)
+
+    client.force_login(setup["official"])
+    assigned = client.get(reverse("department_inbox"), {"status": Complaint.Status.ASSIGNED})
+    assert {item.public_id for item in assigned.context["complaints"]} == {
+        f"PAGE-F-{index:02}" for index in range(5)
+    }
 
 
 @pytest.mark.django_db

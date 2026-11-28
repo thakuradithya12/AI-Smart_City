@@ -157,7 +157,7 @@ def test_report_photo_input_has_mobile_file_hints(client, citizen):
 
     assert response.status_code == 200
     assert b'accept="image/jpeg,image/png,image/webp"' in response.content
-    assert b'capture="environment"' in response.content
+    assert b'capture="environment"' not in response.content
 
 
 @pytest.mark.django_db

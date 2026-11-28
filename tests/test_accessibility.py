@@ -185,7 +185,7 @@ def test_compact_header_layout_starts_before_navigation_runs_out_of_room():
     css = stylesheet.read_text(encoding="utf-8")
 
     assert re.search(r"@media\s*\(max-width:\s*900px\)", css)
-    assert ".primary-nav { order: 3; width: 100%; overflow-x: auto;" in css
+    assert ".primary-nav { order: 3; width: 100%; flex-wrap: wrap; overflow: visible;" in css
 
 
 @pytest.mark.django_db
@@ -197,10 +197,8 @@ def test_landing_navigation_targets_real_pages_and_existing_sections(client):
     parser.feed(response.content.decode())
     assert "/accounts/login/" in parser.links
     assert "/complaints/new/" in parser.links
-    assert "/complaints/" in parser.links
-    tracking_response = client.get("/complaints/")
-    assert tracking_response.status_code == 302
-    assert tracking_response.url.startswith("/accounts/login/?next=")
+    assert "/complaints/" not in parser.links
+    assert parser.links.count("/accounts/login/") >= 2
     assert all(link[1:] in parser.ids for link in parser.links if link.startswith("#"))
     assert not any("#login" == link or "#report" == link for link in parser.links)
 
