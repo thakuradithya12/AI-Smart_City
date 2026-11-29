@@ -53,15 +53,17 @@ Complaint queries are scoped through `Complaint.objects.visible_to(user)`. A com
 
 ## Run locally
 
-Requires Docker Desktop with its Linux engine and Docker Compose. These three PowerShell commands copy the example settings, start PostGIS and Django, then migrate and seed synthetic demo data:
+Requires Docker Desktop with its Linux engine and Docker Compose. Copy the example settings, replace the placeholder `POSTGRES_PASSWORD` and `DJANGO_SECRET_KEY` in `.env` with local-only values, then start PostGIS and Django:
 
 ```powershell
 Copy-Item .env.example .env
-docker compose up --build -d db web
+docker compose up --build -d db web scheduler
 docker compose exec web python manage.py migrate; docker compose exec web python manage.py seed_demo
 ```
 
 Open `http://localhost:8000/`. The seed creates six synthetic role accounts and sample complaints with original illustration photos. It prints random passwords once when creating accounts. Use only a disposable local database; do not seed a production service.
+
+If migrations report `password authentication failed`, the existing `postgres_data` volume was initialized with a different `POSTGRES_PASSWORD`. Keep that original password in `.env` to retain the database. If the database is disposable, back up anything needed and remove only this Compose project's Postgres volume after identifying its exact name with `docker volume ls`; do not use `docker compose down -v` if you want to keep uploaded demo photos in `private_media`.
 
 ## Run checks
 
@@ -70,7 +72,7 @@ docker compose run --rm checks
 docker compose exec web python manage.py check --deploy --settings=config.settings.prod
 ```
 
-The checks service runs migration drift detection, pytest, Ruff, Bandit, and pip-audit. A commit is CI-verified only when the owner-provided Actions evidence shows success on that exact SHA; see [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md).
+The checks service runs migration drift detection, pytest, Ruff, Bandit, and pip-audit. Registration and report submissions use the shared production database cache for throttling; scheduled maintenance runs in the separate `scheduler` service. The AI worker is not provided, so no AI worker profile is configured. A commit is CI-verified only when the owner-provided Actions evidence shows success on that exact SHA; see [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md).
 
 ## Deploy
 

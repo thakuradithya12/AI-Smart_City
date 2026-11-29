@@ -32,6 +32,7 @@ PRIVATE_ROUTE_GUARDS = {
     "route_complaint": "_triage_user",
     "link_duplicate": "can_link_duplicate",
     "reject_complaint": "_triage_user",
+    "change_complaint_priority": "request.user.role",
     "department_inbox": "_department_user",
     "acknowledge_complaint": "_department_user",
     "transfer_to_triage": "_department_user",

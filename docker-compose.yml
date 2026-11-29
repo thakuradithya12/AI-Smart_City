@@ -54,14 +54,6 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     depends_on: [web]
-  worker:
-    build: .
-    command: python manage.py run_ai_worker
-    env_file: .env
-    profiles: ["ai"]
-    depends_on:
-      db:
-        condition: service_healthy
 volumes:
   postgres_data:
   private_media:

@@ -39,7 +39,7 @@ class Command(BaseCommand):
         try:
             now = timezone.now()
             anonymised = self._process_deletion_requests(now)
-            anonymised += self._anonymise_old_inactive_accounts(now)
+            anonymised += self._anonymise_expired_accounts(now)
             purged = self._purge_retained_complaints(now)
         finally:
             self._unlock()
@@ -96,9 +96,10 @@ class Command(BaseCommand):
                 count += 1
         return count
 
-    def _anonymise_old_inactive_accounts(self, now):
+    def _anonymise_expired_accounts(self, now):
         cutoff = now - timedelta(days=settings.INACTIVE_ACCOUNT_RETENTION_DAYS)
-        users = User.objects.filter(is_active=False).annotate(
+        # Account activity is based on last successful login, falling back to creation for never-used accounts.
+        users = User.objects.annotate(
             inactive_since=Coalesce("last_login", "date_joined")
         ).filter(inactive_since__lte=cutoff).exclude(
             phone_number__isnull=True, email__isnull=True, name="Deleted user"
@@ -106,8 +107,12 @@ class Command(BaseCommand):
         count = 0
         for user_id in users.values_list("pk", flat=True).iterator(chunk_size=100):
             with transaction.atomic():
-                user = User.objects.select_for_update().filter(pk=user_id, is_active=False).first()
-                if user and (user.phone_number or user.email or user.name != "Deleted user"):
+                user = User.objects.select_for_update().filter(pk=user_id).annotate(
+                    inactive_since=Coalesce("last_login", "date_joined")
+                ).first()
+                if user and user.inactive_since <= cutoff and (
+                    user.phone_number or user.email or user.name != "Deleted user"
+                ):
                     self._anonymise_user(user)
                     count += 1
         return count

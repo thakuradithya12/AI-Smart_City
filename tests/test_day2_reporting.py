@@ -144,6 +144,7 @@ def test_media_reconcile_reports_orphan_without_deleting_it():
 
 @pytest.mark.django_db
 def test_registration_weak_password_rejected(client):
+    cache.clear()
     response = client.post(reverse("register"), {"phone_number": "9876543210", "name": "Weak User", "password1": "123", "password2": "123"})
     assert response.status_code == 200
     assert not User.objects.filter(phone_number="+919876543210").exists()
@@ -275,7 +276,7 @@ def test_evidence_response_has_private_safe_headers_and_never_opens_original(
     response = client.get(reverse("evidence_file", args=[evidence.pk]))
 
     assert response.status_code == 200
-    assert response["Cache-Control"] == "private, max-age=300"
+    assert response["Cache-Control"] == "private, no-store"
     assert response["X-Content-Type-Options"] == "nosniff"
     assert response["Content-Disposition"] == "inline"
     assert opened == [evidence.display_path]
@@ -305,6 +306,7 @@ def test_deactivated_account_cannot_fetch_evidence(client, citizen, ward, catego
 
 @pytest.mark.django_db
 def test_registration_and_login(client):
+    cache.clear()
     response = client.post(reverse("register"), {"phone_number": "98765 43210", "name": "New Citizen", "password1": "Good!Password982", "password2": "Good!Password982"})
     assert response.status_code == 302
     assert response.url == reverse("dashboard")

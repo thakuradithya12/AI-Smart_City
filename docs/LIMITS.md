@@ -3,6 +3,7 @@
 This list separates implemented local behavior from features, inputs, and acceptance evidence that are not available. Check [`TEST_REPORT.md`](TEST_REPORT.md) for dated results and verify the exact SHA before treating any check as current.
 
 - **AI is off.** There is no trained model, ONNX export, inference worker, measured evaluation, or category suggestion in the reviewer UI. No model or accuracy claims are made.
+- **Automated account expiry uses login inactivity.** Accounts with no successful login during `INACTIVE_ACCOUNT_RETENTION_DAYS` are anonymised, including accounts that remain enabled; never-used accounts age from their creation date. Confirm this policy against applicable retention requirements before applying it to real accounts.
 - **Geography is synthetic.** The seeded Hyderabad ward is a demo polygon, not an authoritative municipal ward boundary or pilot area. The owner must provide source-backed pilot geometry and coordinates.
 - **Evidence photos on Render free are ephemeral.** Uploaded evidence can disappear when the web service sleeps, restarts, or redeploys. Use only synthetic demo records and original illustration photos there; do not enter real complaints or personal photos.
 - **The Render free host does not run the application scheduler.** Reminders, notification delivery, SLA jobs, and scheduled `purge_expired` are not run on that host. A durable deployment needs a separately scheduled process or managed job.

@@ -3,7 +3,6 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
 from django.db import transaction
-from django.db.models import Q
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -36,9 +35,9 @@ def privacy_notice(request):
 @login_required
 def export_my_data(request):
     user = request.user
-    # Scope all complaint data to the authenticated user's visible complaints before selecting their records.
+    # This endpoint exports the account holder's data; assigned work is not ownership of citizen data.
     complaints = Complaint.objects.visible_to(user).filter(
-        Q(citizen=user) | Q(assignee=user)
+        citizen=user
     ).select_related("category", "ward", "department").order_by("created_at", "pk")
     complaint_rows = []
     for complaint in complaints:
@@ -62,14 +61,18 @@ def export_my_data(request):
                     "from": event.from_status,
                     "to": event.to_status,
                     "role": event.role,
-                    "reason": event.reason,
+                    "reason": event.reason if user.role != User.Role.CITIZEN or event.to_status in {
+                        Complaint.Status.REJECTED,
+                        Complaint.Status.REOPENED,
+                        Complaint.Status.INFO_REQUESTED,
+                    } else "",
                     "created_at": event.created_at.isoformat(),
                 }
                 for event in complaint.status_events.order_by("created_at", "pk")
             ],
             "messages": [
                 {"body": message.body, "created_at": message.created_at.isoformat()}
-                for message in complaint.messages.filter(author=user).order_by("created_at", "pk")
+                for message in complaint.messages.order_by("created_at", "pk")
             ],
             "evidence": [
                 {

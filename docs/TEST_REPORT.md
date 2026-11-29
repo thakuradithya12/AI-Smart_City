@@ -1,5 +1,12 @@
 # Test report
 
+## 2026-11-29 — privacy, registration and workflow hardening
+
+- `docker compose run --rm checks` on the local working tree: migration drift check passed; pytest `224 passed`; Ruff passed; Bandit reported no findings; pip-audit reported no known vulnerabilities. This verifies the local working tree only, not a remote CI run or deployment.
+- Rebuilt the local `web` image and confirmed container-local `/healthz/` and `/privacy/` responses returned HTTP 200.
+- Added regression coverage for dormant enabled-account anonymisation, staff export scope, citizen status-reason redaction and registration throttling. Updated the evidence response cache-header expectation and classified the priority route in the access-policy inventory.
+- `git diff --check` passed. Production retention policy approval, exact-head CI evidence, live HTTPS, scheduled jobs and backup restore remain unverified.
+
 ## 2026-11-26 — report categories on Render startup
 
 - Added the idempotent `seed_categories` command to Render startup so the six standard report categories exist even when `DEMO_SEED=0`. It does not create accounts, departments, complaints, or ward geometry and does not overwrite existing category rows.

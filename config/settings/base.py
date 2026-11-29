@@ -83,6 +83,8 @@ MEDIA_ROOT = BASE_DIR / "private_media"
 MEDIA_URL = None
 EVIDENCE_DISPLAY_MAX_EDGE = int(os.environ.get("EVIDENCE_DISPLAY_MAX_EDGE", "1600"))
 REPORT_MAX_PHOTOS = int(os.environ.get("REPORT_MAX_PHOTOS", "3"))
+REGISTRATION_POST_LIMIT = int(os.environ.get("REGISTRATION_POST_LIMIT", "5"))
+REGISTRATION_POST_WINDOW_SECONDS = int(os.environ.get("REGISTRATION_POST_WINDOW_SECONDS", "3600"))
 LIST_PAGE_SIZE = int(os.environ.get("LIST_PAGE_SIZE", "20"))
 MAP_TILE_URL = os.environ.get(
     "MAP_TILE_URL", "https://tile.openstreetmap.org/{z}/{x}/{y}.png"

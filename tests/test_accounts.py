@@ -1,5 +1,6 @@
 import pytest
 from django.contrib.auth import authenticate, get_user_model
+from django.core.cache import cache
 from django.core import mail
 from django.test import RequestFactory, override_settings
 from django.urls import reverse
@@ -70,6 +71,7 @@ def test_legacy_email_login_is_case_insensitive(identifier):
 
 @pytest.mark.django_db
 def test_phone_registration_duplicate_format_is_a_friendly_form_error(client):
+    cache.clear()
     User = get_user_model()
     User.objects.create_user(phone_number="9876543210", password="Existing!Password987", name="Existing")
     response = client.post(reverse("register"), {"phone_number": "+91 98765 43210", "name": "Duplicate", "password1": "Strong!Password987", "password2": "Strong!Password987"})
@@ -80,6 +82,7 @@ def test_phone_registration_duplicate_format_is_a_friendly_form_error(client):
 @pytest.mark.django_db
 @pytest.mark.parametrize("identifier", ["123", "+91 12345", "abcdefghij"])
 def test_phone_registration_rejects_invalid_number(client, identifier):
+    cache.clear()
     response = client.post(reverse("register"), {"phone_number": identifier, "name": "Invalid", "password1": "Strong!Password987", "password2": "Strong!Password987"})
     assert response.status_code == 200
     assert b"Enter a valid Indian mobile number" in response.content

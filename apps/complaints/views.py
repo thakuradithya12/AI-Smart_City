@@ -22,11 +22,28 @@ from apps.geography.services import active_ward_for_point
 from apps.workflow.services import potential_duplicates, transition
 from apps.workflow.permissions import can_transition
 from apps.console.forms import AssignComplaintForm, MessageForm, ReasonForm, VerifyForm
+from config.client_ip import get_client_ip
 
 
 def register(request):
     if request.user.is_authenticated:
         return redirect("dashboard")
+    if request.method == "POST":
+        # Share registration throttles across app workers and fail closed if that store is unavailable.
+        window = getattr(settings, "REGISTRATION_POST_WINDOW_SECONDS", 3600)
+        limit = getattr(settings, "REGISTRATION_POST_LIMIT", 5)
+        client_ip = get_client_ip(request) or "unknown"
+        key = f"registration-post:{client_ip}"
+        try:
+            if not cache.add(key, 1, timeout=window):
+                try:
+                    count = cache.incr(key)
+                except ValueError:
+                    count = 1 if cache.add(key, 1, timeout=window) else limit + 1
+                if count > limit:
+                    return HttpResponse("Registration limit reached. Please try again later.", status=429)
+        except Exception:
+            return HttpResponse("Registration is temporarily unavailable. Please try again later.", status=503)
     form = CitizenRegistrationForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         user = form.save()
@@ -142,6 +159,9 @@ def complaint_detail(request, pk):
     )
     complaint = get_object_or_404(complaints, pk=pk)
     can_review_duplicates = request.user.role == User.Role.TRIAGE_REVIEWER and complaint.status == Complaint.Status.IN_TRIAGE
+    can_set_priority = request.user.role in {User.Role.TRIAGE_REVIEWER, User.Role.ADMIN} and complaint.status in {
+        Complaint.Status.SUBMITTED, Complaint.Status.IN_TRIAGE,
+    }
     status_labels = dict(Complaint.Status.choices)
     is_citizen = request.user.role == User.Role.CITIZEN
     citizen_visible_reasons = {
@@ -195,6 +215,7 @@ def complaint_detail(request, pk):
     return render(request, "complaints/detail.html", {
         "complaint": complaint,
         "can_review_duplicates": can_review_duplicates,
+        "can_set_priority": can_set_priority,
         "duplicate_candidates": potential_duplicates(complaint) if can_review_duplicates else (),
         "timeline": timeline,
         "is_citizen": is_citizen,
@@ -216,7 +237,7 @@ def evidence_file(request, pk):
     if not Complaint.objects.visible_to(request.user).filter(pk=evidence.complaint_id).exists():
         raise Http404
     response = FileResponse(private_storage.open(evidence.display_path, "rb"), content_type="image/jpeg")
-    response["Cache-Control"] = "private, max-age=300"
+    response["Cache-Control"] = "private, no-store"
     response["X-Content-Type-Options"] = "nosniff"
     response["Content-Disposition"] = "inline"
     return response

@@ -25,13 +25,8 @@ AXES_COOLOFF_TIME = 1
 AXES_USE_ATTEMPT_EXPIRATION = True
 AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT = False
 AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
-AXES_CLIENT_IP_CALLABLE = "config.settings.prod.get_client_ip"
+AXES_CLIENT_IP_CALLABLE = "config.client_ip.get_client_ip"
 
-
-def get_client_ip(request):
-    # Caddy overwrites untrusted X-Forwarded-For values before forwarding to Django.
-    forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR", "")
-    return forwarded_for.split(",", 1)[0].strip() or request.META.get("REMOTE_ADDR")
 
 # PostgreSQL shares this limiter across web processes.
 CACHES = {
@@ -42,6 +37,8 @@ CACHES = {
 }
 REPORT_POST_LIMIT = int(os.environ.get("REPORT_POST_LIMIT", "5"))
 REPORT_POST_WINDOW_SECONDS = int(os.environ.get("REPORT_POST_WINDOW_SECONDS", "3600"))
+REGISTRATION_POST_LIMIT = int(os.environ.get("REGISTRATION_POST_LIMIT", "5"))
+REGISTRATION_POST_WINDOW_SECONDS = int(os.environ.get("REGISTRATION_POST_WINDOW_SECONDS", "3600"))
 
 # Production email delivery is configured only from environment-provided SMTP settings.
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"

@@ -20,10 +20,11 @@ from apps.workflow.services import (
     link_duplicate as link_duplicate_service,
     route_complaint as route_complaint_service,
     reassign_complaint as reassign_complaint_service,
+    set_complaint_priority,
     transition,
 )
 
-from .forms import (AssignComplaintForm, DuplicateLinkForm, FieldEvidenceForm, MessageForm, ReasonForm,
+from .forms import (AssignComplaintForm, DuplicateLinkForm, FieldEvidenceForm, MessageForm, ReasonForm, PriorityForm,
                     AuditFilterForm, RejectComplaintForm, RouteComplaintForm, TransferComplaintForm,
                     VerifyForm, WorkDoneForm)
 
@@ -116,6 +117,27 @@ def triage_queue(request):
         complaint.info_request_timed_out = complaint.status == Complaint.Status.IN_TRIAGE and (complaint.latest_status_reason or "").startswith("no reply within ")
     context["departments"] = Department.objects.order_by("name")
     return render(request, "console/triage_queue.html", context)
+
+
+@login_required
+def change_complaint_priority(request, pk):
+    complaint = get_object_or_404(Complaint.objects.visible_to(request.user), pk=pk)
+    if request.method != "POST" or request.user.role not in {User.Role.TRIAGE_REVIEWER, User.Role.ADMIN}:
+        raise Http404
+    form = PriorityForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Choose a priority and give a reason of 5 to 500 characters.")
+        return redirect("complaint_detail", pk=pk)
+    try:
+        set_complaint_priority(
+            complaint, request.user, form.cleaned_data["priority"],
+            reason=form.cleaned_data["reason"].strip(),
+        )
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return redirect("complaint_detail", pk=pk)
+    messages.success(request, "Complaint priority updated.")
+    return redirect("complaint_detail", pk=pk)
 
 
 @login_required

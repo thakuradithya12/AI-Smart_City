@@ -9,6 +9,11 @@ class RouteComplaintForm(forms.Form):
     reason = forms.CharField(required=False, min_length=5, max_length=500, widget=forms.Textarea(attrs={"rows": 2, "minlength": 5, "maxlength": 500}))
 
 
+class PriorityForm(forms.Form):
+    priority = forms.ChoiceField(choices=(("low", "Low"), ("normal", "Normal"), ("high", "High"), ("urgent", "Urgent")))
+    reason = forms.CharField(min_length=5, max_length=500, widget=forms.Textarea(attrs={"rows": 2, "minlength": 5, "maxlength": 500}))
+
+
 class DuplicateLinkForm(forms.Form):
     duplicate_of = forms.IntegerField(min_value=1)
 

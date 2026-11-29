@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-29
+
+- Restricted privacy exports to complaints filed by the account holder, hid internal status reasons from citizen exports, and included citizen-visible message history.
+- Applied account inactivity cleanup to dormant enabled accounts, with a locked-row activity recheck to avoid anonymising an account that logged in during cleanup.
+- Added shared-cache registration throttling, corrected forwarded client IP selection for the directly exposed Caddy proxy, and prohibited browser caching of private evidence.
+- Connected the audited priority service to the reviewer/admin detail flow and removed configured AI worker services because no worker command exists and AI remains off.
+- Documented local Postgres volume recovery and the need to confirm the inactivity policy before real-user retention runs. Full local checks passed: 224 tests, migration check, Ruff, Bandit and pip-audit; no remote CI or production deployment was verified.
+
 ## 2026-11-25
 
 - Fixed one route-inventory CI failure by classifying the unnamespaced Django admin index alongside the namespaced admin routes, retaining the staff-wrapper assertion.
